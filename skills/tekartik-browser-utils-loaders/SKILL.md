@@ -25,7 +25,6 @@ that binds to it runs.
     tekartik_browser_utils:
       git:
         url: https://github.com/tekartik/browser_utils.dart
-      version: '>=0.7.3'
   ```
 * Imports:
   * `package:tekartik_browser_utils/js_loader_utils.dart` — `loadJavascriptScript`,

@@ -58,18 +58,25 @@ Stream<bool> get onFullScreenChange =>
 /// Navigator language.
 String get webNavigatorLanguage => web.window.navigator.language;
 
+/// Open [uri] in a new tab.
 void webOpenInNewTab(Uri uri) {
   openInNewTab(uri);
 }
 
+/// Open [uri] in a new window of [width] x [height] (a popup: call it from a
+/// user gesture or the popup blocker stops it).
 void webOpenInNewWindow(Uri uri, {int? width, int? height}) {
   openInNewWindow(uri, width: width, height: height);
 }
 
+/// Open [uri] in the current tab.
 void webOpenInSameTab(Uri uri) {
   openInSameTab(uri);
 }
 
+/// Reload the page, or navigate to [uri] (resolved against the current url,
+/// `location.replace`: no history entry); a [uri] differing only by its
+/// fragment is reloaded too.
 void webReload({Uri? uri}) {
   reload(uri: uri);
 }

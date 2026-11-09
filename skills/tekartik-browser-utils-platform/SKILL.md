@@ -6,7 +6,8 @@ description: >-
   that also shows in the page, through tekartik_browser_utils:
   webLocalStorageGet/Set/Remove, webSessionStorageGet/Set/Remove,
   webOpenInNewTab, webOpenInNewWindow, webOpenInSameTab, webReload,
-  requestFullScreen, exitFullScreen, isFullScreen, webNavigatorLanguage,
+  requestFullScreen, exitFullScreen, isFullScreen, isFullScreenSupported,
+  onFullScreenChange, webNavigatorLanguage,
   webBlobUrl, locationInfo, LocationInfo, MockLocationInfo,
   locationSearchGetArguments, ArgumentsOption, universalPrint, printError, and
   the storage_utils.dart / window_utils.dart / full_screen_utils.dart /
@@ -16,7 +17,7 @@ description: >-
 
 # tekartik_browser_utils: browser platform helpers (tekartik_browser_utils)
 
-Small `web:`-prefixed wrappers over the browser APIs that Dart code keeps
+Small `web`-prefixed wrappers over the browser APIs that Dart code keeps
 needing: `localStorage`/`sessionStorage`, opening and reloading windows, full
 screen, the navigator language and object urls. Most of them are exported
 through a conditional `platform.dart`, so the import compiles everywhere and
@@ -30,7 +31,6 @@ only *calling* them off the web throws `UnsupportedError`.
     tekartik_browser_utils:
       git:
         url: https://github.com/tekartik/browser_utils.dart
-      version: '>=0.7.3'
   ```
 * One narrow import per topic — never import `src/platform/platform.dart`
   directly, use the public facade:
@@ -39,8 +39,9 @@ only *calling* them off the web throws `UnsupportedError`.
     return `String?`).
   * `window_utils.dart` — `webOpenInSameTab(Uri)`, `webOpenInNewTab(Uri)`,
     `webOpenInNewWindow(Uri, {int? width, int? height})`, `webReload({Uri? uri})`.
-  * `full_screen_utils.dart` — `requestFullScreen()`, `exitFullScreen()`,
-    `isFullScreen()`.
+  * `full_screen_utils.dart` — `requestFullScreen()`, `exitFullScreen()`
+    (both return a `Future<void>`), `isFullScreen()`,
+    `isFullScreenSupported()`, `onFullScreenChange` (`Stream<bool>`).
   * `language_utils.dart` — `webNavigatorLanguage` (getter, e.g. `'en-US'`).
   * `blob_utils.dart` — `webBlobUrl({required Uint8List bytes, required String
     mimeType})`.
@@ -48,8 +49,10 @@ only *calling* them off the web throws `UnsupportedError`.
   * `location_info_utils.dart` + `arguments_option.dart` — `locationInfo`,
     `ArgumentsOption`.
   * `console_utils.dart` — `printError(Object? e, [StackTrace? st])`.
-* Those six `platform.dart`-backed libraries are import-safe on the VM: the stub
-  implementation throws `UnsupportedError('<name> web only')` on every call.
+* The five `platform.dart`-backed libraries (storage, window, full screen,
+  language, blob) are import-safe on the VM: the stub implementation throws
+  `UnsupportedError('<name> web only')` on every call; `universal_print.dart`
+  falls back to the plain `print`.
   Guard with `kDartIsWeb` from `package:tekartik_common_utils/env_utils.dart`
   (or catch `UnsupportedError`) in code shared with the VM — the package's own
   `test/multiplatform/` tests do exactly that.
@@ -76,11 +79,20 @@ only *calling* them off the web throws `UnsupportedError`.
   when done, or the bytes stay alive for the life of the document.
 * `webOpenInNewWindow` passes `location=yes` plus the width/height you give; it
   is a popup, so it is subject to the popup blocker unless called synchronously
-  from a user gesture. `webReload(uri: ...)` replaces the location and then
-  reloads.
+  from a user gesture. `webReload()` reloads the page; `webReload(uri: ...)`
+  navigates to `uri` (resolved against the current url, `location.replace`,
+  no history entry) and only reloads explicitly when `uri` differs by its
+  fragment alone (a fragment change does not load the page).
 * `requestFullScreen()` targets the element with id `tekartik_full_screen_section`
   when the page has one, otherwise `document.documentElement`. Like every full
-  screen API it only works from a user gesture.
+  screen API it only works from a user gesture: its future fails when the
+  browser refuses. `exitFullScreen()` is a no-op when not full screen,
+  `isFullScreenSupported()` is false in an iframe without `allowfullscreen`,
+  `onFullScreenChange` emits the new state on every change (escape key
+  included).
+* Storage: `localStorage`/`sessionStorage` throw a `SecurityError` when the
+  browser blocks them (sandboxed iframe, some privacy settings); the helpers
+  let it through, catch it when the page must work without storage.
 * Deprecated, do not use in new code: `element_utils.dart` (`setDisabled`,
   `findFirstAncestorWithId`, `nullTreeSanitizer`, ...), `js_map.dart` (`JsMap`)
   and `browser_utils_import.dart` — they are built on `dart:html` /
@@ -140,11 +152,15 @@ void reloadWithArgument(String name, String value) {
 }
 
 /// Must be called from a click handler.
-void toggleFullScreen() {
+Future<void> toggleFullScreen() async {
   if (isFullScreen()) {
-    exitFullScreen();
-  } else {
-    requestFullScreen();
+    await exitFullScreen();
+  } else if (isFullScreenSupported()) {
+    try {
+      await requestFullScreen();
+    } catch (e) {
+      print('full screen refused: $e');
+    }
   }
 }
 ```

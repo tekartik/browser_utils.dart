@@ -53,7 +53,8 @@ Future<void> debugLoadJavascriptScript(String src) {
   return completer.future;
 }
 
-/// Helper to load a javascript script only once
+/// Helper to load a javascript script only once ([load] retries after a
+/// failure).
 class JavascriptScriptLoader extends AsyncOnceRunner {
   JavascriptScriptLoader(String src) : super(() => loadJavascriptScript(src));
 
@@ -62,6 +63,9 @@ class JavascriptScriptLoader extends AsyncOnceRunner {
   FutureOr load() => run();
 }
 
+/// Append a `<script>` of [src] to the document head, completes once it ran,
+/// fails with an [Exception] if it cannot be loaded (the tag stays). Each call
+/// adds a tag: use [JavascriptScriptLoader] to load once.
 Future loadJavascriptScript(String src) {
   var script = web.HTMLScriptElement();
   script.type = 'text/javascript';

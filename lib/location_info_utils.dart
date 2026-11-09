@@ -5,6 +5,8 @@ import 'src/location_info_common_utils.dart';
 
 LocationInfo? _locationInfo;
 
+/// The location of the page (host, path, url arguments), web only; the
+/// arguments are read once.
 LocationInfo? get locationInfo =>
     _locationInfo ??
     () {
